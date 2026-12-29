@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: the organisation's identity provider exists but is not ACTIVE, so nobody can sign in through it.
  *

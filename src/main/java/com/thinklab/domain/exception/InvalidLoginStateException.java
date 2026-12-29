@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: the callback carried a state that is unknown, already used or expired - a replayed or forged callback.
  *
