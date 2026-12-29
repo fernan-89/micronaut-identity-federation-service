@@ -51,11 +51,12 @@ class ErrorContractTest {
     }
 
     @Test
-    @DisplayName("the federation errors map to their own HTTP statuses: 400 bad state, 401 untrusted, 403 not linked, 404 link, 502 provider down, 503 no secret, 409 the rest")
+    @DisplayName("the federation errors map to their own HTTP statuses: 400 bad state, 401 untrusted, 403 not linked or not an administrator, 404 link, 502 provider down, 503 no secret, 409 the rest")
     void federationStatuses() {
         assertProblem(exceptionHandler.handle(request, new InvalidLoginStateException("bad")), HttpStatus.BAD_REQUEST, "ERR-FED-00400");
         assertProblem(exceptionHandler.handle(request, new FederationAuthenticationException("no")), HttpStatus.UNAUTHORIZED, "ERR-FED-00401");
         assertProblem(exceptionHandler.handle(request, new IdentityNotLinkedException("no")), HttpStatus.FORBIDDEN, "ERR-FED-00403");
+        assertProblem(exceptionHandler.handle(request, new AdministratorRequiredException()), HttpStatus.FORBIDDEN, "ERR-FED-00403");
         assertProblem(exceptionHandler.handle(request, new FederatedLinkNotFoundException("none")), HttpStatus.NOT_FOUND, "ERR-FED-00404");
         assertProblem(exceptionHandler.handle(request, new IdentityProviderUnavailableException("down")), HttpStatus.BAD_GATEWAY, "ERR-FED-00502");
         assertProblem(exceptionHandler.handle(request, new ProviderMisconfiguredException("no secret")), HttpStatus.SERVICE_UNAVAILABLE, "ERR-FED-00503");

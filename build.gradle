@@ -151,7 +151,9 @@ testing {
                 implementation 'org.mongodb:mongodb-driver-reactivestreams'
                 implementation 'io.projectreactor:reactor-core'
                 implementation 'io.nats:jnats:2.26.3'
-
+                // FederationAdministrationIT goes through HTTP and reads the declared routes.
+                implementation 'io.micronaut:micronaut-http-client'
+                implementation 'io.micronaut:micronaut-router'
             }
             targets.configureEach {
                 testTask.configure {

@@ -22,7 +22,7 @@ revocation). Nothing here issues a token (ADR-030).
 ## BIAN Behavior Qualifier Contract
 
 Administration is tenant-scoped by `X-Tenant-Id` and needs `X-Executor` on every change (and a token with the administrator role when
-security is on). The two `login` routes are public: the person has no token yet.
+security is on, reads included: any other role is a 403, ADR-035). The two `login` routes are public: the person has no token yet.
 
 ### IdentityProvider - `/identity-federation/v1`
 
@@ -68,7 +68,7 @@ Register `THINKLAB_FEDERATION_REDIRECT_URI` (the callback as the browser sees it
 |---|---|---|
 | `ERR-FED-00400` | 400 | The sign-in state is unknown, already used or expired |
 | `ERR-FED-00401` | 401 | The provider refused, or its answer could not be trusted (never says which) |
-| `ERR-FED-00403` | 403 | Authenticated at the provider, but not linked to a user of the organisation |
+| `ERR-FED-00403` | 403 | Authenticated at the provider, but not linked to a user of the organisation; or an administration route called without the administrator role (ADR-035) |
 | `ERR-FED-00404` | 404 | Provider or link not found (another tenant's answers the same) |
 | `ERR-FED-00409` | 409 | Illegal lifecycle move, duplicate provider/link, the provider is not enabled, or a change that lost a race with another on the same document (ADR-033) |
 | `ERR-FED-00502` | 502 | The identity provider could not be reached or its discovery document is unusable |
