@@ -2001,6 +2001,195 @@
         }
       ],
       "name": "02. Negative Tests & Guarantees"
+    },
+    {
+      "name": "03. Administration Is for Administrators (ADR-035)",
+      "description": "With the security on, X-Role comes from the token and the value sent here is replaced. With it off, the header is honoured, which is what these requests use.",
+      "item": [
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403 (administration is for administrators)', () => pm.response.to.have.status(403));",
+                  "pm.test('error_code is ERR-FED-00403', () => pm.expect(pm.response.json().error_code).to.eql('ERR-FED-00403'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "name": "01. Retrieve the provider as a Viewer (403)",
+          "request": {
+            "header": [
+              {
+                "key": "X-Tenant-Id",
+                "value": "{{federationOrganisationId}}"
+              },
+              {
+                "key": "X-Role",
+                "value": "VIEWER"
+              }
+            ],
+            "method": "GET",
+            "url": {
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "identity-federation",
+                "v1",
+                "{{providerId}}",
+                "retrieve"
+              ],
+              "raw": "{{base_url}}/identity-federation/v1/{{providerId}}/retrieve"
+            }
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403 (administration is for administrators)', () => pm.response.to.have.status(403));",
+                  "pm.test('error_code is ERR-FED-00403', () => pm.expect(pm.response.json().error_code).to.eql('ERR-FED-00403'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "name": "02. Control: Disable the provider as an Operator (403)",
+          "request": {
+            "header": [
+              {
+                "key": "X-Tenant-Id",
+                "value": "{{federationOrganisationId}}"
+              },
+              {
+                "key": "X-Executor",
+                "value": "{{executor}}"
+              },
+              {
+                "key": "X-Role",
+                "value": "OPERATOR"
+              }
+            ],
+            "method": "PUT",
+            "url": {
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "identity-federation",
+                "v1",
+                "{{providerId}}",
+                "control",
+                "disable"
+              ],
+              "raw": "{{base_url}}/identity-federation/v1/{{providerId}}/control/disable"
+            }
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403 (administration is for administrators)', () => pm.response.to.have.status(403));",
+                  "pm.test('error_code is ERR-FED-00403', () => pm.expect(pm.response.json().error_code).to.eql('ERR-FED-00403'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "name": "03. Link initiate as an Operator (403)",
+          "request": {
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-Id",
+                "value": "{{federationOrganisationId}}"
+              },
+              {
+                "key": "X-Executor",
+                "value": "{{executor}}"
+              },
+              {
+                "key": "X-Role",
+                "value": "OPERATOR"
+              }
+            ],
+            "method": "POST",
+            "url": {
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "identity-federation",
+                "v1",
+                "link",
+                "initiate"
+              ],
+              "raw": "{{base_url}}/identity-federation/v1/link/initiate"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"userId\": \"{{$guid}}\", \"subject\": \"sub-{{$timestamp}}\"}"
+            }
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403 (administration is for administrators)', () => pm.response.to.have.status(403));",
+                  "pm.test('error_code is ERR-FED-00403', () => pm.expect(pm.response.json().error_code).to.eql('ERR-FED-00403'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "name": "04. Link control: Revoke as a Requester (403)",
+          "request": {
+            "header": [
+              {
+                "key": "X-Tenant-Id",
+                "value": "{{federationOrganisationId}}"
+              },
+              {
+                "key": "X-Executor",
+                "value": "{{executor}}"
+              },
+              {
+                "key": "X-Role",
+                "value": "REQUESTER"
+              }
+            ],
+            "method": "PUT",
+            "url": {
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "identity-federation",
+                "v1",
+                "link",
+                "{{linkId2}}",
+                "control",
+                "revoke"
+              ],
+              "raw": "{{base_url}}/identity-federation/v1/link/{{linkId2}}/control/revoke"
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [

@@ -13,6 +13,7 @@ import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import io.micronaut.test.support.TestPropertyProvider;
 import io.micronaut.web.router.Router;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -57,7 +58,13 @@ class FederationAdministrationIT implements TestPropertyProvider {
     @Inject
     Router router;
 
-    private final UUID organisation = UUID.randomUUID();
+    /** A new one for each test: an organisation has at most one provider. */
+    private UUID organisation;
+
+    @BeforeEach
+    void aNewOrganisation() {
+        organisation = UUID.randomUUID();
+    }
 
     private <T> MutableHttpRequest<T> as(Role role, MutableHttpRequest<T> request) {
         return request.bearerAuth(signer.issue(UUID.randomUUID().toString(), organisation.toString(), role, null))

@@ -15,6 +15,7 @@ import com.thinklab.application.usecase.InitiateLoginUseCase;
 import com.thinklab.application.usecase.RetrieveFederatedLinkUseCase;
 import com.thinklab.application.usecase.RetrieveIdentityProviderUseCase;
 import com.thinklab.application.usecase.UpdateIdentityProviderUseCase;
+import com.thinklab.domain.exception.AdministratorRequiredException;
 import com.thinklab.domain.exception.DuplicateIdentityProviderException;
 import com.thinklab.domain.exception.FederationAuthenticationException;
 import com.thinklab.domain.exception.IdentityProviderNotFoundException;
@@ -33,11 +34,13 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class FederationControllersTest {
 
     private static final String EXECUTOR = "admin";
+    private static final String ROLE = "ADMIN";
 
     private final InitiateIdentityProviderUseCase initiateProvider = mock(InitiateIdentityProviderUseCase.class);
     private final UpdateIdentityProviderUseCase updateProvider = mock(UpdateIdentityProviderUseCase.class);
@@ -66,11 +69,11 @@ class FederationControllersTest {
     void initiate() {
         when(initiateProvider.execute(org, settings, EXECUTOR)).thenReturn(Mono.just(providerResponse)).thenReturn(Mono.error(new DuplicateIdentityProviderException("dup")));
 
-        StepVerifier.create(admin.initiate(org.toString(), EXECUTOR, settings)).assertNext(r -> {
+        StepVerifier.create(admin.initiate(org.toString(), EXECUTOR, ROLE, settings)).assertNext(r -> {
             assertEquals(HttpStatus.CREATED, r.getStatus());
             assertEquals(id, r.body().id());
         }).verifyComplete();
-        StepVerifier.create(admin.initiate(org.toString(), EXECUTOR, settings)).expectError(DuplicateIdentityProviderException.class).verify();
+        StepVerifier.create(admin.initiate(org.toString(), EXECUTOR, ROLE, settings)).expectError(DuplicateIdentityProviderException.class).verify();
     }
 
     @Test
@@ -80,10 +83,10 @@ class FederationControllersTest {
         when(retrieveProvider.all(org)).thenReturn(Flux.just(providerResponse));
         when(retrieveProvider.auditLog(id, org)).thenReturn(Mono.just(List.of(new AuditEntryResponse(Instant.now(), "INITIATED", EXECUTOR, null, "DISABLED", "d"))));
 
-        StepVerifier.create(admin.retrieveById(id, org.toString())).assertNext(r -> assertEquals(HttpStatus.OK, r.getStatus())).verifyComplete();
-        StepVerifier.create(admin.retrieveById(id, org.toString())).expectError(IdentityProviderNotFoundException.class).verify();
-        StepVerifier.create(admin.retrieveAll(org.toString())).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
-        StepVerifier.create(admin.retrieveAuditLog(id, org.toString())).assertNext(list -> assertEquals("INITIATED", list.get(0).action())).verifyComplete();
+        StepVerifier.create(admin.retrieveById(id, org.toString(), ROLE)).assertNext(r -> assertEquals(HttpStatus.OK, r.getStatus())).verifyComplete();
+        StepVerifier.create(admin.retrieveById(id, org.toString(), ROLE)).expectError(IdentityProviderNotFoundException.class).verify();
+        StepVerifier.create(admin.retrieveAll(org.toString(), ROLE)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
+        StepVerifier.create(admin.retrieveAuditLog(id, org.toString(), ROLE)).assertNext(list -> assertEquals("INITIATED", list.get(0).action())).verifyComplete();
     }
 
     @Test
@@ -93,9 +96,9 @@ class FederationControllersTest {
         when(controlProvider.execute(id, org, ControlIdentityProviderUseCase.Action.ENABLE, EXECUTOR)).thenReturn(Mono.empty());
         when(controlProvider.execute(id, org, ControlIdentityProviderUseCase.Action.DISABLE, EXECUTOR)).thenReturn(Mono.empty());
 
-        StepVerifier.create(admin.update(id, org.toString(), EXECUTOR, settings)).assertNext(r -> assertEquals(HttpStatus.NO_CONTENT, r.getStatus())).verifyComplete();
-        StepVerifier.create(admin.controlEnable(id, org.toString(), EXECUTOR)).assertNext(r -> assertEquals(HttpStatus.NO_CONTENT, r.getStatus())).verifyComplete();
-        StepVerifier.create(admin.controlDisable(id, org.toString(), EXECUTOR)).assertNext(r -> assertEquals(HttpStatus.NO_CONTENT, r.getStatus())).verifyComplete();
+        StepVerifier.create(admin.update(id, org.toString(), EXECUTOR, ROLE, settings)).assertNext(r -> assertEquals(HttpStatus.NO_CONTENT, r.getStatus())).verifyComplete();
+        StepVerifier.create(admin.controlEnable(id, org.toString(), EXECUTOR, ROLE)).assertNext(r -> assertEquals(HttpStatus.NO_CONTENT, r.getStatus())).verifyComplete();
+        StepVerifier.create(admin.controlDisable(id, org.toString(), EXECUTOR, ROLE)).assertNext(r -> assertEquals(HttpStatus.NO_CONTENT, r.getStatus())).verifyComplete();
     }
 
     @Test
@@ -108,11 +111,45 @@ class FederationControllersTest {
         when(retrieveLink.all(org, LinkStatus.REVOKED)).thenReturn(Flux.empty());
         when(controlLink.revoke(id, org, EXECUTOR)).thenReturn(Mono.empty());
 
-        StepVerifier.create(admin.linkInitiate(org.toString(), EXECUTOR, request)).assertNext(r -> assertEquals(HttpStatus.CREATED, r.getStatus())).verifyComplete();
-        StepVerifier.create(admin.linkRetrieveById(id, org.toString())).assertNext(r -> assertEquals("sub-1", r.body().subject())).verifyComplete();
-        StepVerifier.create(admin.linkRetrieveAll(org.toString(), null)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
-        StepVerifier.create(admin.linkRetrieveAll(org.toString(), LinkStatus.REVOKED)).assertNext(list -> assertEquals(0, list.size())).verifyComplete();
-        StepVerifier.create(admin.linkControlRevoke(id, org.toString(), EXECUTOR)).assertNext(r -> assertEquals(HttpStatus.NO_CONTENT, r.getStatus())).verifyComplete();
+        StepVerifier.create(admin.linkInitiate(org.toString(), EXECUTOR, ROLE, request)).assertNext(r -> assertEquals(HttpStatus.CREATED, r.getStatus())).verifyComplete();
+        StepVerifier.create(admin.linkRetrieveById(id, org.toString(), ROLE)).assertNext(r -> assertEquals("sub-1", r.body().subject())).verifyComplete();
+        StepVerifier.create(admin.linkRetrieveAll(org.toString(), ROLE, null)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
+        StepVerifier.create(admin.linkRetrieveAll(org.toString(), ROLE, LinkStatus.REVOKED)).assertNext(list -> assertEquals(0, list.size())).verifyComplete();
+        StepVerifier.create(admin.linkControlRevoke(id, org.toString(), EXECUTOR, ROLE)).assertNext(r -> assertEquals(HttpStatus.NO_CONTENT, r.getStatus())).verifyComplete();
+    }
+
+    @Test
+    @DisplayName("no administration route reaches its use case for a role other than the administrator's")
+    void otherRolesAreRefused() {
+        for (String role : List.of("OPERATOR", "REQUESTER", "VIEWER", "SERVICE", "admin", "")) {
+            administrationAs(role).forEach(operation -> StepVerifier.create(operation).expectError(AdministratorRequiredException.class).verify());
+        }
+
+        verifyNoInteractions(initiateProvider, updateProvider, controlProvider, retrieveProvider, initiateLink, controlLink, retrieveLink);
+    }
+
+    private List<Mono<?>> administrationAs(String role) {
+        String tenant = org.toString();
+        return List.of(
+                admin.initiate(tenant, EXECUTOR, role, settings),
+                admin.retrieveById(id, tenant, role),
+                admin.retrieveAll(tenant, role),
+                admin.update(id, tenant, EXECUTOR, role, settings),
+                admin.controlEnable(id, tenant, EXECUTOR, role),
+                admin.controlDisable(id, tenant, EXECUTOR, role),
+                admin.retrieveAuditLog(id, tenant, role),
+                admin.linkInitiate(tenant, EXECUTOR, role, new LinkIdentityRequest(UUID.randomUUID(), "sub-1")),
+                admin.linkRetrieveById(id, tenant, role),
+                admin.linkRetrieveAll(tenant, role, null),
+                admin.linkControlRevoke(id, tenant, EXECUTOR, role));
+    }
+
+    @Test
+    @DisplayName("without a role (security off, local development) the check is skipped")
+    void noRole() {
+        when(retrieveProvider.byId(id, org)).thenReturn(Mono.just(providerResponse));
+
+        StepVerifier.create(admin.retrieveById(id, org.toString(), null)).assertNext(r -> assertEquals(HttpStatus.OK, r.getStatus())).verifyComplete();
     }
 
     @Test
