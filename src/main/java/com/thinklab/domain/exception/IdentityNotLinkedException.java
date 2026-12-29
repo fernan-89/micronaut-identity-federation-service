@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: the person authenticated at the provider, but their identity is not linked to a user of the organisation, and the organisation does not provision users automatically.
  *

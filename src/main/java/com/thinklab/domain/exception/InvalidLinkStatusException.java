@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: an illegal lifecycle move on a FederatedLink (only an ACTIVE link can be revoked).
  *

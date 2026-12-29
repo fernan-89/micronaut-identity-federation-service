@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: Thrown when an IdentityProvider is initiated for an organisation that already has one
  * (one provider per organisation).

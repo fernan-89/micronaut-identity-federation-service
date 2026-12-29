@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: the identity provider is registered but its client secret is not available to this service (the environment variable it names is not set).
  *
