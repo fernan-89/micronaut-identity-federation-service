@@ -1,34 +1,31 @@
 package com.thinklab.infrastructure.adapter.out.persistence.repository;
 
 import com.mongodb.client.model.Filters;
-import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.model.LoginTransaction;
 import com.thinklab.domain.repository.LoginTransactionRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.LoginTransactionDocument;
-import io.micronaut.context.annotation.Property;
+import com.thinklab.kit.data.ServiceDatabase;
 import jakarta.inject.Singleton;
 import reactor.core.publisher.Mono;
 
 /**
  * MongoDB Reactive Repository Adapter for the sign-ins in flight. {@code consume} is a single {@code findOneAndDelete}: reading and
  * deleting are one atomic step, so a callback replayed (or raced) by anyone finds nothing the second time. The TTL index
- * ({@link FederationIndexInitializer}) removes the transactions nobody came back for.
+ * ({@link LoginTransactionIndexes}) removes the transactions nobody came back for.
  */
 @Singleton
 public class LoginTransactionMongoRepositoryAdapter implements LoginTransactionRepository {
 
-    private final MongoClient mongoClient;
-    private final String database;
+    static final String COLLECTION_NAME = "login_transactions";
+    private final ServiceDatabase database;
 
-    public LoginTransactionMongoRepositoryAdapter(MongoClient mongoClient, @Property(name = "mongodb.uri") String mongoUri) {
-        this.mongoClient = mongoClient;
-        this.database = MongoSupport.database(mongoUri);
+    public LoginTransactionMongoRepositoryAdapter(ServiceDatabase database) {
+        this.database = database;
     }
 
     private MongoCollection<LoginTransactionDocument> collection() {
-        return mongoClient.getDatabase(database).getCollection(MongoSupport.TRANSACTIONS_COLLECTION, LoginTransactionDocument.class)
-                .withCodecRegistry(MongoSupport.POJO_CODEC_REGISTRY);
+        return database.collection(COLLECTION_NAME, LoginTransactionDocument.class);
     }
 
     @Override

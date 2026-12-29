@@ -2,7 +2,6 @@ package com.thinklab.infrastructure.adapter.out.persistence.repository;
 
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Updates;
-import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.exception.DuplicateIdentityProviderException;
 import com.thinklab.domain.exception.IdentityProviderNotFoundException;
@@ -14,7 +13,8 @@ import com.thinklab.domain.repository.IdentityProviderRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AuditEntryDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.IdentityProviderDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.IdentityProviderDocument.IdentityProviderPersistenceMapper;
-import io.micronaut.context.annotation.Property;
+import com.thinklab.kit.data.MongoFailures;
+import com.thinklab.kit.data.ServiceDatabase;
 import jakarta.inject.Singleton;
 import org.bson.conversions.Bson;
 import reactor.core.publisher.Flux;
@@ -25,30 +25,28 @@ import java.util.UUID;
 
 /**
  * MongoDB Reactive Repository Adapter for IdentityProviders. Every change is one atomic {@code $set} + {@code $push} that also
- * appends the audit entry. The unique {@code organisationId} index ({@link FederationIndexInitializer}) is what keeps it to one
+ * appends the audit entry. The unique {@code organisationId} index ({@link IdentityProviderIndexes}) is what keeps it to one
  * provider per organisation, even under concurrent registration.
  */
 @Singleton
 public class IdentityProviderMongoRepositoryAdapter implements IdentityProviderRepository {
 
-    private final MongoClient mongoClient;
-    private final String database;
+    static final String COLLECTION_NAME = "identity_providers";
+    private final ServiceDatabase database;
 
-    public IdentityProviderMongoRepositoryAdapter(MongoClient mongoClient, @Property(name = "mongodb.uri") String mongoUri) {
-        this.mongoClient = mongoClient;
-        this.database = MongoSupport.database(mongoUri);
+    public IdentityProviderMongoRepositoryAdapter(ServiceDatabase database) {
+        this.database = database;
     }
 
     private MongoCollection<IdentityProviderDocument> collection() {
-        return mongoClient.getDatabase(database).getCollection(MongoSupport.PROVIDERS_COLLECTION, IdentityProviderDocument.class)
-                .withCodecRegistry(MongoSupport.POJO_CODEC_REGISTRY);
+        return database.collection(COLLECTION_NAME, IdentityProviderDocument.class);
     }
 
     @Override
     public Mono<IdentityProvider> create(IdentityProvider provider) {
         return Mono.from(collection().insertOne(IdentityProviderPersistenceMapper.toDocument(provider)))
                 .map(result -> provider)
-                .onErrorMap(e -> MongoSupport.isDuplicateOn(e, FederationIndexInitializer.PROVIDER_ORGANISATION_INDEX),
+                .onErrorMap(e -> MongoFailures.isDuplicateKey(e, IdentityProviderIndexes.ORGANISATION),
                         e -> new DuplicateIdentityProviderException("Organisation " + provider.getOrganisationId() + " already has an identity provider."));
     }
 

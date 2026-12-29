@@ -3,7 +3,6 @@ package com.thinklab.infrastructure.adapter.out.persistence.repository;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.Updates;
-import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.exception.DuplicateFederatedLinkException;
 import com.thinklab.domain.exception.FederatedLinkNotFoundException;
@@ -15,7 +14,8 @@ import com.thinklab.domain.repository.FederatedLinkRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AuditEntryDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.FederatedLinkDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.FederatedLinkDocument.FederatedLinkPersistenceMapper;
-import io.micronaut.context.annotation.Property;
+import com.thinklab.kit.data.MongoFailures;
+import com.thinklab.kit.data.ServiceDatabase;
 import jakarta.inject.Singleton;
 import org.bson.conversions.Bson;
 import reactor.core.publisher.Flux;
@@ -26,31 +26,29 @@ import java.util.UUID;
 
 /**
  * MongoDB Reactive Repository Adapter for FederatedLinks. Every change is one atomic {@code $set} + {@code $push} that also appends
- * the audit entry. Two partial unique indexes over ACTIVE links ({@link FederationIndexInitializer}) keep an external identity to one
+ * the audit entry. Two partial unique indexes over ACTIVE links ({@link FederatedLinkIndexes}) keep an external identity to one
  * user and a user to one identity per issuer, while any number of REVOKED links stay as history.
  */
 @Singleton
 public class FederatedLinkMongoRepositoryAdapter implements FederatedLinkRepository {
 
-    private final MongoClient mongoClient;
-    private final String database;
+    static final String COLLECTION_NAME = "federated_links";
+    private final ServiceDatabase database;
 
-    public FederatedLinkMongoRepositoryAdapter(MongoClient mongoClient, @Property(name = "mongodb.uri") String mongoUri) {
-        this.mongoClient = mongoClient;
-        this.database = MongoSupport.database(mongoUri);
+    public FederatedLinkMongoRepositoryAdapter(ServiceDatabase database) {
+        this.database = database;
     }
 
     private MongoCollection<FederatedLinkDocument> collection() {
-        return mongoClient.getDatabase(database).getCollection(MongoSupport.LINKS_COLLECTION, FederatedLinkDocument.class)
-                .withCodecRegistry(MongoSupport.POJO_CODEC_REGISTRY);
+        return database.collection(COLLECTION_NAME, FederatedLinkDocument.class);
     }
 
     @Override
     public Mono<FederatedLink> create(FederatedLink link) {
         return Mono.from(collection().insertOne(FederatedLinkPersistenceMapper.toDocument(link)))
                 .map(result -> link)
-                .onErrorMap(e -> MongoSupport.isDuplicateOn(e, FederationIndexInitializer.LINK_SUBJECT_INDEX)
-                                || MongoSupport.isDuplicateOn(e, FederationIndexInitializer.LINK_USER_INDEX),
+                .onErrorMap(e -> MongoFailures.isDuplicateKey(e, FederatedLinkIndexes.SUBJECT)
+                                || MongoFailures.isDuplicateKey(e, FederatedLinkIndexes.USER),
                         e -> new DuplicateFederatedLinkException("This identity, or this user, is already linked."));
     }
 

@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /**
  * A sign-in in flight, keyed by its random {@code state} (the document id). The {@code createdAt} field carries the TTL index
- * ({@code StateIndexInitializer}) so an abandoned sign-in disappears on its own. Top-level {@code public} on purpose (see
+ * ({@code LoginTransactionIndexes}) so an abandoned sign-in disappears on its own. Top-level {@code public} on purpose (see
  * {@link IdentityProviderDocument}).
  */
 @Introspected
