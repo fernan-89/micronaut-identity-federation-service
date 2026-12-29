@@ -7,7 +7,7 @@ import org.testcontainers.utility.DockerImageName;
  * One MongoDB for the whole integration suite, started on first use (Testcontainers' Ryuk sidecar removes
  * it when the JVM exits). Single-node replica set, the topology the local stack runs.
  */
-final class MongoContainer {
+public final class MongoContainer {
 
     static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse("mongo:7.0")).withReplicaSet();
 
@@ -18,7 +18,7 @@ final class MongoContainer {
     private MongoContainer() {
     }
 
-    static String uri(String database) {
+    public static String uri(String database) {
         return MONGO.getReplicaSetUrl(database);
     }
 }
