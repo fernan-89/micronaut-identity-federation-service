@@ -1,6 +1,6 @@
 package com.thinklab.infrastructure.adapter.in.web;
 
-import com.thinklab.infrastructure.adapter.out.persistence.MongoContainer;
+import com.thinklab.kit.test.Containers;
 import com.thinklab.kit.security.JwtSigner;
 import com.thinklab.kit.security.Role;
 import io.micronaut.http.HttpMethod;
@@ -43,7 +43,7 @@ class FederationAdministrationIT implements TestPropertyProvider {
     @Override
     public Map<String, String> getProperties() {
         return Map.of(
-                "mongodb.uri", MongoContainer.uri("it_identity_federation_administration_it"),
+                "mongodb.uri", Containers.mongoUri("it_identity_federation_administration_it"),
                 "micronaut.server.port", "-1",
                 "thinklab.security.enabled", "true");
     }

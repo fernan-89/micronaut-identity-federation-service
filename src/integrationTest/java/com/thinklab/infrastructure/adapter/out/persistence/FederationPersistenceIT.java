@@ -1,5 +1,6 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
+import com.thinklab.kit.test.Containers;
 import com.mongodb.reactivestreams.client.MongoClient;
 import com.thinklab.application.dto.request.IdentityProviderSettingsRequest;
 import com.thinklab.application.dto.request.LinkIdentityRequest;
@@ -73,7 +74,7 @@ class FederationPersistenceIT implements TestPropertyProvider {
 
     @Override
     public Map<String, String> getProperties() {
-        return Map.of("mongodb.uri", MongoContainer.uri(DATABASE));
+        return Map.of("mongodb.uri", Containers.mongoUri(DATABASE));
     }
 
     @Inject InitiateIdentityProviderUseCase initiateProvider;
