@@ -1,5 +1,7 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import com.thinklab.kit.test.Containers;
 import com.mongodb.reactivestreams.client.MongoClient;
 import com.thinklab.application.dto.request.IdentityProviderSettingsRequest;
@@ -32,13 +34,16 @@ import org.junit.jupiter.api.TestInstance;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -132,8 +137,8 @@ class FederationPersistenceIT implements TestPropertyProvider {
         assertFalse(links.findActive(org, "https://login.example.com", "sub-1").blockOptional().isPresent());
         FederatedLinkResponse second = initiateLink.execute(org, new LinkIdentityRequest(user, "sub-1"), EXECUTOR).block();
         assertEquals("ACTIVE", second.status());
-        assertEquals(2, retrieveLink.all(org, null).collectList().block().size());
-        assertEquals(1, retrieveLink.all(org, com.thinklab.domain.model.FederatedLink.LinkStatus.REVOKED).collectList().block().size());
+        assertEquals(2, retrieveLink.all(org, null, PageRequest.first()).flatMapIterable(Page::items).collectList().block().size());
+        assertEquals(1, retrieveLink.all(org, com.thinklab.domain.model.FederatedLink.LinkStatus.REVOKED, PageRequest.first()).flatMapIterable(Page::items).collectList().block().size());
     }
 
     @Test
@@ -177,5 +182,21 @@ class FederationPersistenceIT implements TestPropertyProvider {
         assertTrue(transactionIndexes.contains("createdAt_1_ttl"), transactionIndexes.toString());
         assertTrue(linkIndexes.stream().anyMatch(i -> "organisationId_1_issuer_1_subject_1_active".equals(i.getString("name")) && Boolean.TRUE.equals(i.getBoolean("unique"))));
         assertTrue(linkIndexes.stream().anyMatch(i -> "organisationId_1_issuer_1_userId_1_active".equals(i.getString("name")) && i.get("partialFilterExpression") != null));
+    }
+
+    @Test
+    @DisplayName("the list comes in parts, newest first: what is created in between repeats nothing and leaves nothing out")
+    void federatedLinksInParts() {
+        UUID organisation = UUID.randomUUID();
+        List<UUID> stored = Flux.range(0, 5).delayElements(Duration.ofMillis(5)).concatMap(i -> links.create(FederatedLink.createNew(UUID.randomUUID(), organisation, "https://login.example.com", UUID.randomUUID().toString(), UUID.randomUUID(), EXECUTOR))).map(FederatedLink::getId).collectList().block();
+
+        Page<FederatedLink> first = links.findAllByOrganisationId(organisation, null, PageRequest.of(2, null)).block();
+        links.create(FederatedLink.createNew(UUID.randomUUID(), organisation, "https://login.example.com", UUID.randomUUID().toString(), UUID.randomUUID(), EXECUTOR)).block();
+        Page<FederatedLink> second = links.findAllByOrganisationId(organisation, null, PageRequest.of(2, first.next())).block();
+        Page<FederatedLink> last = links.findAllByOrganisationId(organisation, null, PageRequest.of(2, second.next())).block();
+
+        List<UUID> read = Stream.of(first, second, last).flatMap(part -> part.items().stream()).map(FederatedLink::getId).toList();
+        assertEquals(stored.reversed(), read);
+        assertNull(last.next());
     }
 }

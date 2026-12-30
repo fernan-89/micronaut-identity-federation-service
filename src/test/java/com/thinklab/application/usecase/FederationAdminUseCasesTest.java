@@ -16,6 +16,8 @@ import com.thinklab.domain.model.IdentityProvider.ProviderStatus;
 import com.thinklab.domain.repository.FederatedLinkRepository;
 import com.thinklab.domain.repository.IdentityProviderRepository;
 import com.thinklab.kit.domain.HashServicePort;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -206,12 +209,12 @@ class FederationAdminUseCasesTest {
     void retrieveLink() {
         RetrieveFederatedLinkUseCase useCase = new RetrieveFederatedLinkUseCase(linkLookup, links);
         when(links.findById(id, tenant)).thenReturn(Mono.just(link()));
-        when(links.findAllByOrganisationId(tenant, null)).thenReturn(Flux.just(link()));
-        when(links.findAllByOrganisationId(tenant, LinkStatus.REVOKED)).thenReturn(Flux.empty());
+        when(links.findAllByOrganisationId(tenant, null, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(link()), null)));
+        when(links.findAllByOrganisationId(tenant, LinkStatus.REVOKED, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(), null)));
 
         StepVerifier.create(useCase.byId(id, tenant)).assertNext(r -> assertEquals("sub-1", r.subject())).verifyComplete();
         StepVerifier.create(useCase.byId(id, foreign)).expectError(FederatedLinkNotFoundException.class).verify();
-        StepVerifier.create(useCase.all(tenant, null)).expectNextCount(1).verifyComplete();
-        StepVerifier.create(useCase.all(tenant, LinkStatus.REVOKED)).verifyComplete();
+        StepVerifier.create(useCase.all(tenant, null, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(useCase.all(tenant, LinkStatus.REVOKED, PageRequest.first()).flatMapIterable(Page::items)).verifyComplete();
     }
 }

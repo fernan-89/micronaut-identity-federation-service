@@ -42,7 +42,7 @@ security is on, reads included: any other role is a 403, ADR-035). The two `logi
 |---|---|
 | link/initiate | `POST /identity-federation/v1/link/initiate` `{"userId":"<platform user>","subject":"<the provider's id for the person (OIDC sub)>"}` |
 | link/retrieve | `GET /identity-federation/v1/link/{id}/retrieve` |
-| link/retrieve (collection) | `GET /identity-federation/v1/link/retrieve?status=` |
+| link/retrieve (collection) | `GET /identity-federation/v1/link/retrieve?status=`: comes in parts, newest first, 100 at a time and at most 500 with `limit`, the address of the next one in the `Link` header (kit ADR-018) |
 | link/control/revoke | `PUT /identity-federation/v1/link/{id}/control/revoke` (ACTIVE -> REVOKED, terminal) |
 
 ### Sign-in - `/identity-federation/v1/login` (public)
