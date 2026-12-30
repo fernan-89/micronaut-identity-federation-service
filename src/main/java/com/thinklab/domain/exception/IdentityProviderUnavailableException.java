@@ -3,7 +3,7 @@ package com.thinklab.domain.exception;
 import com.thinklab.kit.domain.BusinessException;
 
 /**
- * Domain Exception: the external identity provider could not be reached or answered something unusable.
+ * Domain Exception: the external identity provider refused or answered something unusable. One that is down is the kit's 503.
  *
  * <p>RFC 7807 mapping: HTTP 502 Bad Gateway.
  */

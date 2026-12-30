@@ -17,12 +17,13 @@ import com.thinklab.domain.model.IdentityClaims;
 import com.thinklab.domain.model.IdentityProvider;
 import com.thinklab.application.usecase.IssuerPolicy;
 import com.thinklab.domain.port.OidcClientPort;
+import com.thinklab.kit.client.DependencyFailures;
+import com.thinklab.kit.domain.DependencyUnavailableException;
 import io.micronaut.core.type.Argument;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.client.HttpClient;
 import io.micronaut.http.client.annotation.Client;
-import io.micronaut.http.client.exceptions.HttpClientException;
 import io.micronaut.http.client.exceptions.HttpClientResponseException;
 import jakarta.inject.Singleton;
 import org.slf4j.Logger;
@@ -94,8 +95,8 @@ public class NimbusOidcClientAdapter implements OidcClientPort {
             form.put("code_verifier", codeVerifier);
             HttpRequest<?> request = HttpRequest.POST(document.tokenEndpoint(), encode(form)).contentType(MediaType.APPLICATION_FORM_URLENCODED_TYPE);
             return exchange(request)
+                    .onErrorMap(DependencyFailures::isUnavailable, NimbusOidcClientAdapter::unreachable)
                     .onErrorMap(HttpClientResponseException.class, e -> new FederationAuthenticationException("The identity provider refused the sign-in."))
-                    .onErrorMap(HttpClientException.class, e -> new IdentityProviderUnavailableException("The identity provider could not be reached."))
                     .flatMap(tokens -> idToken(tokens)
                             .flatMap(idToken -> fetch(document.jwksUri()).flatMap(jwks -> validate(idToken, jwks, provider, expectedNonce))));
         });
@@ -107,7 +108,18 @@ public class NimbusOidcClientAdapter implements OidcClientPort {
 
     private Mono<Map<String, Object>> fetch(String url) {
         return exchange(HttpRequest.GET(url))
-                .onErrorMap(HttpClientException.class, e -> new IdentityProviderUnavailableException("The identity provider could not be reached."));
+                .onErrorMap(DependencyFailures::isUnavailable, NimbusOidcClientAdapter::unreachable)
+                .onErrorMap(HttpClientResponseException.class, NimbusOidcClientAdapter::refused);
+    }
+
+    /** A provider that is down is the platform's 503. The cause is this service's own words: the log prints it, and the provider's answer must not reach the log. */
+    private static Throwable unreachable(Throwable error) {
+        return new DependencyUnavailableException("The identity provider", refused(error));
+    }
+
+    private static IdentityProviderUnavailableException refused(Throwable error) {
+        String what = error instanceof HttpClientResponseException http ? " (HTTP " + http.getStatus().getCode() + ")" : "";
+        return new IdentityProviderUnavailableException("The identity provider could not be read" + what + ".");
     }
 
     private static Mono<String> idToken(Map<String, Object> tokens) {

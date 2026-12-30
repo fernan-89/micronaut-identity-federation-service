@@ -10,13 +10,13 @@ import reactor.core.publisher.Mono;
  */
 public interface OidcClientPort {
 
-    /** The provider's authorization URL for this sign-in. Fails with {@code IdentityProviderUnavailableException}. */
+    /** The provider's authorization URL for this sign-in. Fails with the kit's {@code DependencyUnavailableException} when the provider is down and {@code IdentityProviderUnavailableException} when it is not usable. */
     Mono<String> authorizationUrl(IdentityProvider provider, String redirectUri, String state, String nonce, String codeChallenge);
 
     /**
      * Exchanges the code and validates the ID token (signature against the provider's keys, issuer, audience, expiry and nonce).
-     * Fails with {@code FederationAuthenticationException} when it cannot be trusted and {@code IdentityProviderUnavailableException}
-     * when the provider cannot be reached.
+     * Fails with {@code FederationAuthenticationException} when it cannot be trusted, the kit's {@code DependencyUnavailableException}
+     * when the provider is down and {@code IdentityProviderUnavailableException} when it is not usable.
      */
     Mono<IdentityClaims> authenticate(IdentityProvider provider, String clientSecret, String redirectUri, String code, String codeVerifier,
                                       String expectedNonce);
