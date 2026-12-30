@@ -31,6 +31,7 @@ public class FederatedLinkIndexes implements DeclaredIndexes {
                 new IndexModel(Indexes.ascending("organisationId", "issuer", "subject"),
                         new IndexOptions().name(SUBJECT).unique(true).partialFilterExpression(new Document("status", LinkStatus.ACTIVE.name()))),
                 new IndexModel(Indexes.ascending("organisationId", "issuer", "userId"),
-                        new IndexOptions().name(USER).unique(true).partialFilterExpression(new Document("status", LinkStatus.ACTIVE.name()))));
+                        new IndexOptions().name(USER).unique(true).partialFilterExpression(new Document("status", LinkStatus.ACTIVE.name()))),
+                FederatedLinkMongoRepositoryAdapter.NEWEST_FIRST.index("organisationId"));
     }
 }

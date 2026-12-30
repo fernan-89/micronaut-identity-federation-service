@@ -35,7 +35,7 @@ class DeclaredIndexesTest {
         FederatedLinkIndexes declared = new FederatedLinkIndexes();
 
         assertEquals(FederatedLinkMongoRepositoryAdapter.COLLECTION_NAME, declared.collection());
-        assertEquals(List.of("organisationId_1_issuer_1_subject_1_active", "organisationId_1_issuer_1_userId_1_active"), names(declared, index -> true));
+        assertEquals(List.of("organisationId_1_issuer_1_subject_1_active", "organisationId_1_issuer_1_userId_1_active", "organisationId_1_createdAt_-1__id_-1"), names(declared, index -> true));
         assertEquals(List.of("organisationId_1_issuer_1_subject_1_active", "organisationId_1_issuer_1_userId_1_active"), names(declared, index -> index.getOptions().isUnique()));
         assertEquals(List.of("organisationId_1_issuer_1_subject_1_active", "organisationId_1_issuer_1_userId_1_active"), names(declared, index -> index.getOptions().getPartialFilterExpression() != null));
     }

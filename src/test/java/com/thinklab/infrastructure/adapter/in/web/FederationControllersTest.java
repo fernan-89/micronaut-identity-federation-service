@@ -21,6 +21,10 @@ import com.thinklab.domain.exception.FederationAuthenticationException;
 import com.thinklab.domain.exception.IdentityProviderNotFoundException;
 import com.thinklab.domain.exception.InvalidLoginStateException;
 import com.thinklab.domain.model.FederatedLink.LinkStatus;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
+import io.micronaut.http.HttpRequest;
+import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -107,14 +111,14 @@ class FederationControllersTest {
         LinkIdentityRequest request = new LinkIdentityRequest(UUID.randomUUID(), "sub-1");
         when(initiateLink.execute(org, request, EXECUTOR)).thenReturn(Mono.just(linkResponse));
         when(retrieveLink.byId(id, org)).thenReturn(Mono.just(linkResponse));
-        when(retrieveLink.all(org, null)).thenReturn(Flux.just(linkResponse));
-        when(retrieveLink.all(org, LinkStatus.REVOKED)).thenReturn(Flux.empty());
+        when(retrieveLink.all(org, null, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(linkResponse), null)));
+        when(retrieveLink.all(org, LinkStatus.REVOKED, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(), null)));
         when(controlLink.revoke(id, org, EXECUTOR)).thenReturn(Mono.empty());
 
         StepVerifier.create(admin.linkInitiate(org.toString(), EXECUTOR, ROLE, request)).assertNext(r -> assertEquals(HttpStatus.CREATED, r.getStatus())).verifyComplete();
         StepVerifier.create(admin.linkRetrieveById(id, org.toString(), ROLE)).assertNext(r -> assertEquals("sub-1", r.body().subject())).verifyComplete();
-        StepVerifier.create(admin.linkRetrieveAll(org.toString(), ROLE, null)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
-        StepVerifier.create(admin.linkRetrieveAll(org.toString(), ROLE, LinkStatus.REVOKED)).assertNext(list -> assertEquals(0, list.size())).verifyComplete();
+        StepVerifier.create(admin.linkRetrieveAll(HttpRequest.GET("/"), org.toString(), ROLE, null, null, null).map(HttpResponse::body)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
+        StepVerifier.create(admin.linkRetrieveAll(HttpRequest.GET("/"), org.toString(), ROLE, LinkStatus.REVOKED, null, null).map(HttpResponse::body)).assertNext(list -> assertEquals(0, list.size())).verifyComplete();
         StepVerifier.create(admin.linkControlRevoke(id, org.toString(), EXECUTOR, ROLE)).assertNext(r -> assertEquals(HttpStatus.NO_CONTENT, r.getStatus())).verifyComplete();
     }
 
@@ -140,7 +144,7 @@ class FederationControllersTest {
                 admin.retrieveAuditLog(id, tenant, role),
                 admin.linkInitiate(tenant, EXECUTOR, role, new LinkIdentityRequest(UUID.randomUUID(), "sub-1")),
                 admin.linkRetrieveById(id, tenant, role),
-                admin.linkRetrieveAll(tenant, role, null),
+                admin.linkRetrieveAll(HttpRequest.GET("/"), tenant, role, null, null, null).map(HttpResponse::body),
                 admin.linkControlRevoke(id, tenant, EXECUTOR, role));
     }
 

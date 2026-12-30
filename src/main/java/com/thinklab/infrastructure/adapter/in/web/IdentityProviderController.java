@@ -14,7 +14,10 @@ import com.thinklab.application.usecase.RetrieveIdentityProviderUseCase;
 import com.thinklab.application.usecase.UpdateIdentityProviderUseCase;
 import com.thinklab.domain.exception.AdministratorRequiredException;
 import com.thinklab.domain.model.FederatedLink.LinkStatus;
+import com.thinklab.kit.page.PageRequest;
+import com.thinklab.kit.web.PageResponse;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.annotation.Body;
 import io.micronaut.http.annotation.Controller;
@@ -151,12 +154,16 @@ public class IdentityProviderController {
         return asAdministrator(role, () -> retrieveLink.byId(id, UUID.fromString(tenantId))).map(HttpResponse::ok);
     }
 
-    /** Behavior Qualifier: {@code link/retrieve} (collection). The tenant's links, optionally by status. */
+    /**
+     * Behavior Qualifier: {@code link/retrieve} (collection). The tenant's links, optionally by status. Newest first, {@code limit} at a time
+     * (100, at most 500), with the next part in the {@code Link} header (kit ADR-018).
+     */
     @Get("/link/retrieve")
-    public Mono<List<FederatedLinkResponse>> linkRetrieveAll(@Header(TENANT_HEADER) @NotBlank String tenantId, @Header(ROLE_HEADER) @Nullable String role, @QueryValue @Nullable LinkStatus status) {
+    public Mono<HttpResponse<List<FederatedLinkResponse>>> linkRetrieveAll(HttpRequest<?> request, @Header(TENANT_HEADER) @NotBlank String tenantId, @Header(ROLE_HEADER) @Nullable String role, @QueryValue @Nullable LinkStatus status,
+                                                                           @QueryValue @Nullable Integer limit, @QueryValue @Nullable String cursor) {
         log.info("[ACTION: RETRIEVE_FEDERATED_LINKS] Received request for organisation: {} status: {}", tenantId, status);
 
-        return asAdministrator(role, () -> retrieveLink.all(UUID.fromString(tenantId), status).collectList());
+        return asAdministrator(role, () -> retrieveLink.all(UUID.fromString(tenantId), status, PageRequest.of(limit, cursor))).map(page -> PageResponse.of(request, page));
     }
 
     /** Behavior Qualifier: {@code link/control/revoke}. ACTIVE -> REVOKED (terminal): the person can no longer sign in through the provider. */

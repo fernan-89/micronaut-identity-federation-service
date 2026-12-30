@@ -3,7 +3,8 @@ package com.thinklab.domain.repository;
 import com.thinklab.domain.model.AuditEntry;
 import com.thinklab.domain.model.FederatedLink;
 import com.thinklab.domain.model.FederatedLink.LinkStatus;
-import reactor.core.publisher.Flux;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
@@ -22,7 +23,8 @@ public interface FederatedLinkRepository {
     /** The ACTIVE link for this external identity, if any. */
     Mono<FederatedLink> findActive(UUID organisationId, String issuer, String subject);
 
-    Flux<FederatedLink> findAllByOrganisationId(UUID organisationId, LinkStatus status);
+    /** One part of the list, newest first, without the audit trail of each. */
+    Mono<Page<FederatedLink>> findAllByOrganisationId(UUID organisationId, LinkStatus status, PageRequest part);
 
     Mono<Void> updateStatus(UUID id, LinkStatus status, AuditEntry auditEntry);
 }

@@ -26,6 +26,8 @@ import com.thinklab.infrastructure.adapter.out.persistence.entity.IdentityProvid
 import com.thinklab.infrastructure.adapter.out.persistence.entity.IdentityProviderDocument.IdentityProviderPersistenceMapper;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.LoginTransactionDocument;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.bson.BsonDocument;
 import org.bson.BsonObjectId;
 import org.bson.codecs.configuration.CodecRegistries;
@@ -44,6 +46,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Answers.RETURNS_SELF;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -82,7 +85,7 @@ class FederationAdaptersTest {
     }
 
     private <T> FindPublisher<T> streaming(MongoCollection<T> collection, T... documents) {
-        FindPublisher<T> publisher = mock(FindPublisher.class);
+        FindPublisher<T> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(collection.find(any(Bson.class))).thenReturn(publisher);
         when(publisher.sort(any(Bson.class))).thenReturn(publisher);
         doAnswer(invocation -> {
@@ -198,8 +201,8 @@ class FederationAdaptersTest {
         StepVerifier.create(adapter.findActive(tenant, "https://i.example", "sub-1")).expectNextMatches(l -> l.getUserId().equals(user)).verifyComplete();
         StepVerifier.create(adapter.findById(id, UUID.randomUUID())).verifyComplete();
         StepVerifier.create(adapter.findActive(tenant, "https://i.example", "nobody")).verifyComplete();
-        StepVerifier.create(adapter.findAllByOrganisationId(tenant, LinkStatus.ACTIVE)).expectNextCount(1).verifyComplete();
-        StepVerifier.create(adapter.findAllByOrganisationId(tenant, null)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAllByOrganisationId(tenant, LinkStatus.ACTIVE, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAllByOrganisationId(tenant, null, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
 
         org.mockito.ArgumentCaptor<Bson> filters = org.mockito.ArgumentCaptor.forClass(Bson.class);
         verify(collection, times(6)).find(filters.capture());

@@ -1,7 +1,6 @@
 package com.thinklab.infrastructure.adapter.out.persistence.repository;
 
 import com.mongodb.client.model.Filters;
-import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.Updates;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.exception.DuplicateFederatedLinkException;
@@ -14,11 +13,14 @@ import com.thinklab.domain.repository.FederatedLinkRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.AuditEntryDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.FederatedLinkDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.FederatedLinkDocument.FederatedLinkPersistenceMapper;
+import com.thinklab.kit.data.ListOrder;
 import com.thinklab.kit.data.MongoFailures;
+import com.thinklab.kit.data.MongoPages;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import jakarta.inject.Singleton;
 import org.bson.conversions.Bson;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -33,6 +35,7 @@ import java.util.UUID;
 public class FederatedLinkMongoRepositoryAdapter implements FederatedLinkRepository {
 
     static final String COLLECTION_NAME = "federated_links";
+    static final ListOrder<FederatedLinkDocument> NEWEST_FIRST = ListOrder.descending("createdAt", FederatedLinkDocument::getCreatedAt, FederatedLinkDocument::getId);
     private final ServiceDatabase database;
 
     public FederatedLinkMongoRepositoryAdapter(ServiceDatabase database) {
@@ -65,11 +68,11 @@ public class FederatedLinkMongoRepositoryAdapter implements FederatedLinkReposit
     }
 
     @Override
-    public Flux<FederatedLink> findAllByOrganisationId(UUID organisationId, LinkStatus status) {
+    public Mono<Page<FederatedLink>> findAllByOrganisationId(UUID organisationId, LinkStatus status, PageRequest part) {
         Bson filter = status == null
                 ? Filters.eq("organisationId", organisationId)
                 : Filters.and(Filters.eq("organisationId", organisationId), Filters.eq("status", status.name()));
-        return Flux.from(collection().find(filter).sort(Sorts.descending("createdAt"))).map(FederatedLinkPersistenceMapper::toDomain);
+        return MongoPages.read(collection(), filter, NEWEST_FIRST, part, "auditTrail").map(page -> page.map(FederatedLinkPersistenceMapper::toDomain));
     }
 
     @Override
