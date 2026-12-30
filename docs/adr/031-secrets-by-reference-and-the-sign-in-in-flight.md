@@ -21,7 +21,8 @@ that no credential is written to a database or a log.
   algorithm (RS256, PS256, ES256; never `none`, never an HMAC), the issuer and audience match the configuration, it is unexpired, the
   required claims are present and its `nonce` is the one this sign-in generated. Any failure is the same generic `401 ERR-FED-00401`.
 - **The provider's endpoints are trusted only over https** (plain http only on a loopback host, for local development), and the discovery
-  document must name the configured issuer. An unreachable or untrustworthy provider is `502 ERR-FED-00502`.
+  document must name the configured issuer. An untrustworthy provider is `502 ERR-FED-00502`; one
+  that is down (no connection, no answer in time, a 5xx or a 429) is the platform's `503 ERR-DEPENDENCY-00503` (kit ADR-007).
 - **Indexes are the arbiter**, created at startup and fail-open like the kit's initializer:
   - unique `organisationId` on providers: one per organisation;
   - partial unique `(organisationId, issuer, subject)` and `(organisationId, issuer, userId)` on links, scoped to ACTIVE: an identity maps

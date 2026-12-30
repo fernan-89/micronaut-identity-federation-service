@@ -17,6 +17,7 @@ import com.thinklab.domain.exception.FederationAuthenticationException;
 import com.thinklab.domain.exception.IdentityProviderUnavailableException;
 import com.thinklab.domain.model.IdentityClaims;
 import com.thinklab.domain.model.IdentityProvider;
+import com.thinklab.kit.domain.DependencyUnavailableException;
 import io.micronaut.core.type.Argument;
 import io.micronaut.http.HttpMethod;
 import io.micronaut.http.HttpRequest;
@@ -132,7 +133,7 @@ class NimbusOidcClientAdapterTest {
     }
 
     @Test
-    @DisplayName("a discovery document that names another issuer, an insecure or missing or malformed endpoint, or cannot be fetched is the provider being unavailable")
+    @DisplayName("a discovery document that names another issuer, an insecure or missing or malformed endpoint, or is refused is an unusable provider (502); a provider that is down is a dependency to try again (503)")
     void discoveryProblems() {
         discovery.put("issuer", "https://evil.example");
         StepVerifier.create(adapter.authorizationUrl(provider, REDIRECT, "s", "n", "c")).expectError(IdentityProviderUnavailableException.class).verify();
@@ -159,8 +160,16 @@ class NimbusOidcClientAdapterTest {
         discovery.put("jwks_uri", "not a url");
         StepVerifier.create(adapter.authorizationUrl(provider, REDIRECT, "s", "n", "c")).expectError(IdentityProviderUnavailableException.class).verify();
 
-        when(http.retrieve(any(HttpRequest.class), any(Argument.class))).thenReturn(Mono.error(new HttpClientException("connection refused")));
-        StepVerifier.create(adapter.authorizationUrl(provider, REDIRECT, "s", "n", "c")).expectError(IdentityProviderUnavailableException.class).verify();
+        when(http.retrieve(any(HttpRequest.class), any(Argument.class))).thenReturn(Mono.error(refusal()), Mono.error(new HttpClientException("connection refused")));
+        StepVerifier.create(adapter.authorizationUrl(provider, REDIRECT, "s", "n", "c")).expectErrorSatisfies(error -> {
+            assertTrue(error instanceof IdentityProviderUnavailableException);
+            assertEquals("The identity provider could not be read (HTTP 400).", error.getMessage());
+        }).verify();
+        StepVerifier.create(adapter.authorizationUrl(provider, REDIRECT, "s", "n", "c")).expectErrorSatisfies(error -> {
+            assertTrue(error instanceof DependencyUnavailableException);
+            assertEquals("The identity provider is not answering right now. Try again in a moment.", error.getMessage());
+            assertEquals("The identity provider could not be read.", error.getCause().getMessage());
+        }).verify();
     }
 
     // ----------------------------------------------------------------------------------- authenticate
@@ -200,13 +209,16 @@ class NimbusOidcClientAdapterTest {
     }
 
     @Test
-    @DisplayName("a provider refusal of the code is the generic authentication failure; an unreachable token endpoint is the provider being unavailable")
+    @DisplayName("a provider refusal of the code is the generic authentication failure; a token endpoint that is unreachable or fails on its side is a dependency to try again (503)")
     void tokenEndpointFailures() {
         tokenEndpoint = request -> refusal();
         authenticate().expectError(FederationAuthenticationException.class).verify();
 
         tokenEndpoint = request -> new HttpClientException("connection reset");
-        authenticate().expectError(IdentityProviderUnavailableException.class).verify();
+        authenticate().expectError(DependencyUnavailableException.class).verify();
+
+        tokenEndpoint = request -> new HttpClientResponseException("boom", HttpResponse.status(HttpStatus.BAD_GATEWAY));
+        authenticate().expectError(DependencyUnavailableException.class).verify();
     }
 
     @Test
@@ -257,7 +269,7 @@ class NimbusOidcClientAdapterTest {
     }
 
     @Test
-    @DisplayName("a key set that cannot be fetched is the provider being unavailable")
+    @DisplayName("a key set that cannot be fetched is a dependency to try again (503)")
     void jwksUnavailable() {
         when(http.retrieve(any(HttpRequest.class), any(Argument.class))).thenAnswer(invocation -> {
             HttpRequest<?> request = invocation.getArgument(0);
@@ -268,6 +280,6 @@ class NimbusOidcClientAdapterTest {
             return Mono.just(url.endsWith("/.well-known/openid-configuration") ? discovery : Map.of("id_token", token(claims().build())));
         });
 
-        authenticate().expectError(IdentityProviderUnavailableException.class).verify();
+        authenticate().expectError(DependencyUnavailableException.class).verify();
     }
 }
